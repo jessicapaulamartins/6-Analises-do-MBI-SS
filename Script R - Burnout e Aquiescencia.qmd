@@ -1,0 +1,279 @@
+------------------------------------------------------------------------
+
+---
+titulo: "Burnout - MBI-SS"
+resposta: Likert 7 pontos
+fatores: 3 fatores: Exaustao Emocional    (+): Itens MBISS1-MBISS5   (total: 5)
+                    Descrenca             (+): Itens MBISS6-MBISS9   (total: 4)
+                    Eficacia Profissional (-): Itens MBISS10-MBISS15 (total: 6)
+---
+
+## Install Packages
+
+```{r}
+install.packages("readxl")
+install.packages("lavaan")
+install.packages("semTools")
+```
+
+## Load Packages
+
+```{r}
+library(readxl)
+library(lavaan)
+library(semTools)
+library(dplyr)
+```
+
+## Import database
+
+```{r}
+banco_sb      <-  choose.files("BD Síndrome Burnout MBI-SS.xlsx")
+dados_mbiss   <-  read_excel(banco_sb)
+```
+
+## 1. CFA: Three-factor model
+
+```{r}
+modelo_3fatores <- '
+    Exaustao  =~ MBISS1  +  MBISS2  +  MBISS3  +  MBISS4  +  MBISS5
+    Descrenca =~ MBISS6  +  MBISS7  +  MBISS8  +  MBISS9
+    Eficacia  =~ MBISS10 +  MBISS11 +  MBISS12 +  MBISS13 +  MBISS14  + MBISS15
+    '
+
+fit_3fatores <- cfa(
+    modelo_3fatores,
+    data         = dados_mbiss,
+    std.lv       = TRUE,
+    )
+
+summary(
+    fit_3fatores,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
+
+## 2. CFA: Bifactor model
+
+```{r}
+modelo_bifatorial <- '
+# Fator geral
+    Burnout =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5  +
+               MBISS6  + MBISS7  + MBISS8  + MBISS9  +
+               MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# 3 Fatores específicos
+    Exaustao  =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5
+    Descrenca =~ MBISS6  + MBISS7  + MBISS8  + MBISS9
+    Eficacia  =~ MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+    
+Burnout ~~ 1*Burnout
+
+# Ortogonalidade do modelo bifatorial
+    Burnout   ~~ 0*Exaustao
+    Burnout   ~~ 0*Descrenca
+    Burnout   ~~ 0*Eficacia
+
+    Exaustao  ~~ 0*Descrenca
+    Exaustao  ~~ 0*Eficacia
+    Descrenca ~~ 0*Eficacia    
+    '
+
+fit_bifatorial <- cfa(
+    modelo_bifatorial,
+    data         = dados_mbiss,
+    std.lv       = TRUE,
+    )
+
+summary(
+    fit_bifatorial,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
+
+## 3. CFA: Three-factor model + Acquiescence
+
+```{r}
+modelo_3fatores_acq <- '
+# Três fatores
+    Exaustao  =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5
+    Descrenca =~ MBISS6  + MBISS7  + MBISS8  + MBISS9
+    Eficacia  =~ MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fator método de Intercepto Randômico (Aquiescência)
+    AQ =~ 1*MBISS1  + 1*MBISS2  + 1*MBISS3  + 1*MBISS4  + 1*MBISS5  +
+          1*MBISS6  + 1*MBISS7  + 1*MBISS8  + 1*MBISS9  +
+          1*MBISS10 + 1*MBISS11 + 1*MBISS12 + 1*MBISS13 + 1*MBISS14 + 1*MBISS15
+
+# Ortogonalidade da aquiescência
+    AQ ~~ 0*Exaustao
+    AQ ~~ 0*Descrenca
+    AQ ~~ 0*Eficacia
+    '
+
+fit_3fatores_acq <- cfa(
+    modelo_3fatores_acq,
+    data = dados_mbiss
+    )
+
+summary(
+    fit_3fatores_acq,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
+
+## 4. CFA: Bifactor model + Acquiescence
+
+```{r}
+modelo_bifatorial_acq <- '
+# Fator geral
+    Burnout =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5  +
+               MBISS6  + MBISS7  + MBISS8  + MBISS9  +
+               MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# 3 Fatores específicos
+    Exaustao  =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5
+    Descrenca =~ MBISS6  + MBISS7  + MBISS8  + MBISS9
+    Eficacia  =~ MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fator método de Intercepto Randômico (Aquiescência)
+    AQ =~ 1*MBISS1  + 1*MBISS2  + 1*MBISS3  + 1*MBISS4  + 1*MBISS5  +
+          1*MBISS6  + 1*MBISS7  + 1*MBISS8  + 1*MBISS9  +
+          1*MBISS10 + 1*MBISS11 + 1*MBISS12 + 1*MBISS13 + 1*MBISS14 + 1*MBISS15
+          
+AQ ~~ NA*AQ
+Burnout ~~ 1*Burnout
+
+# Ortogonalidade do fator geral
+    Burnout   ~~ 0*Exaustao
+    Burnout   ~~ 0*Descrenca
+    Burnout   ~~ 0*Eficacia
+
+    Exaustao  ~~ 0*Descrenca
+    Exaustao  ~~ 0*Eficacia
+    Descrenca ~~ 0*Eficacia
+
+# Ortogonalidade da aquiescência
+    AQ ~~ 0*Burnout
+    AQ ~~ 0*Exaustao
+    AQ ~~ 0*Descrenca
+    AQ ~~ 0*Eficacia
+    '
+
+fit_bifactor_acq <- cfa(
+    modelo_bifatorial_acq,
+    data         = dados_mbiss,
+    std.lv       = TRUE
+    )
+
+summary(
+    fit_bifactor_acq,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
+
+## 5. CFA: Bifactor model + Acquiescence - sem Item8
+
+```{r}
+modelo_bifatorial_AQ_sem8 <- '
+# Fator geral
+    Burnout =~ 1*MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5  +
+                 MBISS6  + MBISS7  + MBISS9  +
+                 MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fatores específicos
+    Exaustao  =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5
+    Descrenca =~ MBISS6  + MBISS7  + MBISS9
+    Eficacia  =~ MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fator método de Intercepto Randômico (Aquiescência)
+    AQ =~ 1*MBISS1  + 1*MBISS2  + 1*MBISS3  + 1*MBISS4  + 1*MBISS5 +
+          1*MBISS6  + 1*MBISS7  + 1*MBISS9  +
+          1*MBISS10 + 1*MBISS11 + 1*MBISS12 + 1*MBISS13 + 1*MBISS14 + 1*MBISS15
+      
+AQ ~~ NA*AQ
+Burnout ~~ NA*Burnout
+
+# Ortogonalidade
+    Burnout   ~~ 0*Exaustao
+    Burnout   ~~ 0*Descrenca
+    Burnout   ~~ 0*Eficacia
+    Burnout   ~~ 0*AQ
+
+    Exaustao  ~~ 0*Descrenca
+    Exaustao  ~~ 0*Eficacia
+    Exaustao  ~~ 0*AQ
+
+    Descrenca ~~ 0*Eficacia
+    Descrenca ~~ 0*AQ
+
+    Eficacia  ~~ 0*AQ
+    '
+
+fit_sem8 <- cfa(
+    modelo_bifatorial_AQ_sem8,
+    data         = dados_mbiss,
+    std.lv       = TRUE
+    )
+
+summary(
+    fit_sem8,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
+
+## 6. CFA: Bifactor model + Acquiescence - sem Item8 + Alt
+
+```{r}
+modelo_bifatorial_AQ_sem8_alt <- '
+# Fator geral
+    Burnout =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5 +
+               MBISS6  + MBISS7  + MBISS9  +
+               MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fatores específicos
+    Exaustao  =~ MBISS1  + MBISS2  + MBISS3  + MBISS4  + MBISS5
+    Descrenca =~ MBISS6  + MBISS7  + MBISS9
+    Eficacia  =~ MBISS10 + MBISS11 + MBISS12 + MBISS13 + MBISS14 + MBISS15
+
+# Fator método de Intercepto Randômico (Aquiescência)
+    AQ =~ 1*MBISS1  + 1*MBISS2  + 1*MBISS3  + 1*MBISS4  + 1*MBISS5  +
+          1*MBISS6  + 1*MBISS7  + 1*MBISS9  +
+          1*MBISS10 + 1*MBISS11 + 1*MBISS12 + 1*MBISS13 + 1*MBISS14 + 1*MBISS15
+      
+AQ ~~ NA*AQ
+Burnout ~~ 1*Burnout
+
+# Ortogonalidade
+    Burnout   ~~ 0*Exaustao
+    Burnout   ~~ 0*Descrenca
+    Burnout   ~~ 0*Eficacia
+    Burnout   ~~ 0*AQ
+
+    Exaustao  ~~ NA*Descrenca
+    Exaustao  ~~ NA*Eficacia
+    Exaustao  ~~ NA*AQ
+
+    Descrenca ~~ NA*Eficacia
+    Descrenca ~~ 0*AQ
+
+    Eficacia  ~~ 0*AQ
+    '
+
+fit_sem8_alt <- cfa(
+    modelo_bifatorial_AQ_sem8_alt,
+    data   = dados_mbiss,
+    std.lv = TRUE
+    )
+
+summary(
+    fit_sem8_alt,
+    fit.measures = TRUE,
+    standardized = TRUE
+    )
+```
